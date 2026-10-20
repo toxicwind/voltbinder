@@ -11,12 +11,11 @@ Dim shell, bunPath, wdPath, args, cmd
 bunPath = "C:\Users\Snacky\AppData\Local\Microsoft\WinGet\Links\bun.exe"
 wdPath = "C:\Users\Snacky\voltbinder\src"
 
-' Default: the Studio profile (front green/blue/purple, top orange/green) with
-' the "gaming" thermal fan curve — fans ramp with coolant temp (40% @ 20C up
-' to 100% @ 43C) so they load correctly for gaming/VR/DAW loads.
-' (Switch to an effect later by replacing "--profile studio --curve gaming"
-'  with e.g. "--effect interstellar --speed 75 --anim-speed 2".)
-args = " run daemon.ts --interval 6 --profile studio --curve gaming"
+' Default: the Studio profile with MAX level cooling. Fans run at MAX speed
+' (100%) on every boot and are sustained by the daemon, so after any restart
+' the system comes back fully cooled. Lower it anytime with:
+'   bun vbctl.ts speed 60      (or a curve:  bun vbctl.ts curve balanced)
+args = " run daemon.ts --interval 6 --profile studio --speed 100"
 
 cmd = """" & bunPath & """" & args
 

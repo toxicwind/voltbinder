@@ -310,23 +310,29 @@ export class LinkSystemHub {
     return this.ledLayout();
   }
 
-  /** Sets fan/pump speeds. Pumps are forced to percent mode. */
+  /** Sets fan/pump speeds on ALL channels in single bulk commands so every fan
+   *  responds uniformly (avoiding per-channel writes that can drop a fan).
+   *  All fan channels share one speed packet; pumps get their own. */
   setSpeed(percent: number): void {
     if (!this.devices.size) {
       this.devices = this._queryDevices();
     }
     this.enterSoftwareMode();
+    const fans = new Map<number, Uint8Array>();
+    const pumps = new Map<number, Uint8Array>();
     for (const dev of this.devices.values()) {
-      let speed = intToByteArray(percent);
-      let type = SPEED_TYPE_PERCENT;
       if (dev.containsPump) {
-        speed = intToByteArray(DEFAULT_PUMP_PERCENT);
-        type = SPEED_TYPE_PERCENT;
+        pumps.set(dev.channelId, intToByteArray(DEFAULT_PUMP_PERCENT));
       } else {
-        speed = intToByteArray(clampPercent(percent));
+        fans.set(dev.channelId, intToByteArray(clampPercent(percent)));
       }
-      const channelSpeeds = new Map<number, Uint8Array>([[dev.channelId, speed]]);
-      this.write(MODE_SET_SPEED, DT_SET_SPEED, setSpeed(channelSpeeds, type), ENDPOINT_TYPE_DEFAULT);
+    }
+    // One bulk command covers ALL fans (all the same duty), one covers pumps.
+    if (fans.size > 0) {
+      this.write(MODE_SET_SPEED, DT_SET_SPEED, setSpeed(fans, SPEED_TYPE_PERCENT), ENDPOINT_TYPE_DEFAULT);
+    }
+    if (pumps.size > 0) {
+      this.write(MODE_SET_SPEED, DT_SET_SPEED, setSpeed(pumps, SPEED_TYPE_PERCENT), ENDPOINT_TYPE_DEFAULT);
     }
   }
 

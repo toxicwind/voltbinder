@@ -100,4 +100,4 @@ export function evaluateCurve(curve: FanCurve, tempC: number): number {
   return last.duty;
 }
 
-export const DEFAULT_CURVE = "gaming";
+export const DEFAULT_CURVE = "balanced";

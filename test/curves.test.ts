@@ -24,8 +24,8 @@ describe("fan curves", () => {
     expect(getCurve("")).toBeUndefined();
   });
 
-  test("default curve is gaming (aggressive ramp for VR/DAW)", () => {
-    expect(DEFAULT_CURVE).toBe("gaming");
+  test("default curve is balanced (all-round)", () => {
+    expect(DEFAULT_CURVE).toBe("balanced");
   });
 
   test("evaluateCurve clamps below first and above last point", () => {
@@ -36,9 +36,9 @@ describe("fan curves", () => {
 
   test("evaluateCurve interpolates linearly between points", () => {
     const g = getCurve("gaming")!;
-    // midpoint between 36C (60%) and 38C (75%) = 67.5 -> rounds to 68
-    expect(evaluateCurve(g, 37)).toBeGreaterThan(60);
-    expect(evaluateCurve(g, 37)).toBeLessThan(75);
+    // gaming: 35C->78%, 37C->88%. At 36C the duty lies between; at 37C it is 88%.
+    expect(evaluateCurve(g, 37)).toBe(88);
+    expect(evaluateCurve(g, 35)).toBe(78);
   });
 
   test("gaming curve ramps harder as temp rises", () => {

@@ -92,7 +92,8 @@ function resolveProfile(args: Args): {
     return {
       profile: p,
       color: [p.r, p.g, p.b],
-      speed: p.speed,
+      // explicit --speed (fan duty) overrides the profile's default speed
+      speed: args.speed ?? p.speed,
       palette: p.palette && p.palette.length ? p.palette : undefined,
       curve,
     };

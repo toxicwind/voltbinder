@@ -52,7 +52,10 @@ const val = process.argv[3];
 switch (cmd) {
   case "speed": {
     const n = Number(val);
-    if (Number.isNaN(n) || n < 30 || n > 100) return usage();
+    if (Number.isNaN(n) || n < 30 || n > 100) {
+      usage();
+      process.exit(1);
+    }
     const o = current();
     o.speed = Math.round(n);
     delete o.curve;
@@ -61,7 +64,10 @@ switch (cmd) {
     break;
   }
   case "color": {
-    if (!val) return usage();
+    if (!val) {
+      usage();
+      process.exit(1);
+    }
     const [r, g, b] = parseColorSpec(val);
     const o = current();
     o.color = [r, g, b];
