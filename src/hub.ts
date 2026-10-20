@@ -217,6 +217,25 @@ export class LinkSystemHub {
     return out;
   }
 
+  /** Returns the hottest non-zero temperature (°C) across attached sensors,
+   *  used as the representative coolant/sensor value for thermal fan curves. */
+  readTemperature(): number {
+    let worst = 0;
+    for (const dev of this.devices.values()) {
+      if (dev.temperature > worst) worst = dev.temperature;
+    }
+    // Re-read live sensors for a fresh value.
+    try {
+      const temps = this.getDeviceData(MODE_GET_TEMPERATURES, DT_GET_TEMPERATURES);
+      for (const v of temps.values()) {
+        if (v > worst) worst = v;
+      }
+    } catch {
+      // fall back to cached device temps
+    }
+    return worst;
+  }
+
   /** Sets a fixed RGB color on all LED channels across every device.
    *  Returns true when colors were written. */
   setColor(r: number, g: number, b: number): boolean {

@@ -81,24 +81,33 @@ const abstract: EffectDef = {
   },
 };
 
+// Glide-smooth HSL ramp from one color to the next — used so animation frames
+// differ by tiny steps rather than jumping, which reads as filmic rather than
+// strobing.
+function ramp(x: number): number {
+  // hermite-ish smoothstep keeps motion silky and clamped 0..1
+  let t = x - Math.floor(x);
+  return t * t * (3 - 2 * t);
+}
+
 const interstellar: EffectDef = {
   name: "interstellar",
   label: "Interstellar",
-  description: "A slow, calm aurora drifting through deep indigo, barely breathing.",
-  fps: 15,
+  description: "A slow nebula breathing through deep indigo; barely moves between frames.",
+  fps: 8,
   fn: (layout, tMs, speed) => {
     const map = new Map<number, [number, number, number]>();
     let m = 0;
+    const phase = tMs * 0.00012 * speed; // very slow global drift
     for (const dev of layout) {
       for (let i = 0; i < dev.ledChannels; i++) {
-        // Slow, gentle spatial wave + a barely-there temporal shimmer. Band kept
-        // narrow (35..48) and slow so it reads as filmic mist, not a strobe.
-        const p = m * 0.1;
-        const wave = Math.sin(p + tMs * 0.0007 * speed);
-        const hue = 232 + 18 * wave; // fixed deep indigo -> violet
-        const shimmer = 0.4 + 0.25 * Math.sin(p * 0.7 + tMs * 0.0011 * speed);
-        const light = 35 + 13 * shimmer;
-        map.set(m++, hsl(hue, 70, light));
+        // smooth spatial bands so neighboring LEDs stay close (no flicker)
+        const sp = m * 0.06;
+        const band = ramp(sp + phase);
+        const hue = 226 + 26 * band; // deep indigo -> dark violet
+        const s = 60 + 20 * band;
+        const light = 30 + 16 * ramp(sp * 0.5 + phase * 0.7);
+        map.set(m++, hsl(hue, s, light));
       }
     }
     return map;

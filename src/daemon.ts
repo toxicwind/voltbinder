@@ -13,14 +13,16 @@
 // To start fully backgrounded (no console window) on Windows, launch it via
 // Task Scheduler with -WindowStyle Hidden (see the README).
 
-import { LinkSystemHub, openHubDevice, parseColorSpec, getProfile, listProfiles, getEffect, renderEffect } from "./index";
-import type { ColorProfile } from "./index";
+import { LinkSystemHub, openHubDevice, parseColorSpec, getProfile, listProfiles, getEffect, renderEffect, getCurve, evaluateCurve } from "./index";
+import type { ColorProfile, FanCurve } from "./index";
 
 interface Args {
   intervalMs: number;
   color: [number, number, number] | null;
-  speed: number | null;
+  speed: number | null; // fan duty percent (fixed), or base if --curve
+  animSpeed: number | null; // animation speed multiplier (effect only)
   profile: string | null;
+  curve: string | null; // thermal fan curve name (profile mode)
   tray: boolean;
   icon: string | null;
   effect: string | null;
@@ -31,7 +33,9 @@ function parseArgs(): Args {
   let intervalMs = 8000;
   let color: [number, number, number] | null = null;
   let speed: number | null = null;
+  let animSpeed: number | null = null;
   let profile: string | null = null;
+  let curve: string | null = null;
   let tray = true;
   let icon: string | null = null;
   let effect: string | null = null;
@@ -46,8 +50,14 @@ function parseArgs(): Args {
       case "--speed":
         speed = Number(argv[++i]);
         break;
+      case "--anim-speed":
+        animSpeed = Number(argv[++i]);
+        break;
       case "--profile":
         profile = argv[++i];
+        break;
+      case "--curve":
+        curve = argv[++i];
         break;
       case "--effect":
         effect = argv[++i];
@@ -60,7 +70,7 @@ function parseArgs(): Args {
         break;
     }
   }
-  return { intervalMs, color, speed, profile, tray, icon, effect };
+  return { intervalMs, color, speed, profile, curve, tray, icon, effect, animSpeed };
 }
 
 function resolveProfile(args: Args): {
@@ -68,7 +78,14 @@ function resolveProfile(args: Args): {
   color: [number, number, number];
   speed: number;
   palette?: ReadonlyArray<[number, number, number]>;
+  curve?: FanCurve;
 } {
+  // Resolve optional thermal fan curve; fails loudly only if explicitly requested.
+  let curve: FanCurve | undefined;
+  if (args.curve) {
+    curve = getCurve(args.curve);
+    if (!curve) throw new Error("unknown curve: " + args.curve);
+  }
   if (args.profile) {
     const p = getProfile(args.profile);
     if (!p) throw new Error("unknown profile: " + args.profile);
@@ -77,18 +94,20 @@ function resolveProfile(args: Args): {
       color: [p.r, p.g, p.b],
       speed: p.speed,
       palette: p.palette && p.palette.length ? p.palette : undefined,
+      curve,
     };
   }
   return {
     color: args.color ?? [255, 255, 255],
     speed: args.speed ?? 60,
     palette: undefined,
+    curve,
   };
 }
 
 function applyState(
   hub: LinkSystemHub,
-  state: { palette?: ReadonlyArray<[number, number, number]>; color: [number, number, number]; speed: number },
+  state: { palette?: ReadonlyArray<[number, number, number]>; color: [number, number, number]; speed: number; curve?: FanCurve },
   label: string,
 ): void {
   hub.enterSoftwareMode();
@@ -97,9 +116,16 @@ function applyState(
   } else {
     hub.setColor(state.color[0], state.color[1], state.color[2]);
   }
-  hub.setSpeed(state.speed);
+  let duty = state.speed;
+  let curveInfo = "";
+  if (state.curve) {
+    const temp = hub.readTemperature();
+    duty = evaluateCurve(state.curve, temp);
+    curveInfo = " (curve '" + state.curve.name + "' -> " + duty + "% @ " + temp.toFixed(1) + "C)";
+  }
+  hub.setSpeed(duty);
   console.log(
-    "[" + new Date().toISOString() + "] keep-alive ok " + label + " speed=" + state.speed + "%",
+    "[" + new Date().toISOString() + "] keep-alive ok " + label + " speed=" + duty + "%" + curveInfo,
   );
 }
 
@@ -121,27 +147,41 @@ async function main(): Promise<void> {
       console.error("unknown effect: " + args.effect);
       process.exit(1);
     }
-    // Rock-steady frame pacing: cap at 10fps (100ms) for guaranteed clean HID
-    // frame separation and zero perceived strobing.
-    const fps = Math.min(Math.max(effect.fps, 1), 10);
+    // Rock-steady, seizure-free pacing: hard cap at 8fps (125ms). A guard
+    // flag drops any frame that would overlap the previous one (HID writes
+    // can stall under load, e.g. alongside Ableton audio), so frames never
+    // bunch into a strobe.
+    const fps = Math.min(Math.max(effect.fps, 1), 8);
     const frameMs = Math.round(1000 / fps);
-    const speedArg = args.speed ?? 1;
+    // IMPORTANT: --speed is FAN DUTY (percent); the animation itself uses a
+    // small base speed. Using fan duty as the animation multiplier makes the
+    // effect run ~60x too fast (a strobe). Keep animSpeed tiny (default 1).
+    const fanDuty = args.speed ?? 60;
+    const animSpeed = args.animSpeed ?? 1;
     // Set fan duty once; writing speed on every animation frame adds HID
     // round-trips that cause visible strobing.
-    hub.setSpeed(args.speed ?? 60);
-    let t0 = Date.now();
+    hub.setSpeed(fanDuty);
+    let t0 = performance.now();
+    let busy = false;
     const stream = (): void => {
+      if (busy) return; // drop if a frame is still in flight; no overlap
+      busy = true;
       try {
-        const map = renderEffect(effect, layout, Date.now() - t0, speedArg);
+        const map = renderEffect(effect, layout, performance.now() - t0, animSpeed);
         hub.writeLedColors(map);
       } catch (err) {
         console.error("[" + new Date().toISOString() + "] effect error:", err);
+      } finally {
+        busy = false;
       }
     };
     stream();
-    setInterval(stream, frameMs);
+    const streamTimer = setInterval(stream, frameMs);
     console.log("effect stream running: '" + effect.name + "' @ " + fps + "fps (" + frameMs + "ms)");
-    waitForever(stopAfterCleanup(hub));
+    waitForever(() => {
+      clearInterval(streamTimer);
+      stopAfterCleanup(hub)();
+    });
     return;
   }
 

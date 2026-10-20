@@ -311,6 +311,18 @@ test("setColor writes multi-chunk for large led sets", () => {
 });
 
 describe("layout helpers", () => {
+  test("readTemperature returns the hottest sensor value", () => {
+    const { hub, mock } = initHub();
+    enqueueRead(mock, firmwareResponse(), []);
+    enqueueAck(mock, 1);
+    // cache device temp of 260 (26C) from init, then a live re-read hotter
+    primeQx(mock);
+    hub.initialize();
+    enqueueRead(mock, tempResponse(310), [0x10, 0x00]); // live 31C re-read
+    const t = hub.readTemperature();
+    expect(t).toBe(31);
+  });
+
   test("ledLayout returns ordered per-device layout", () => {
     const { hub, mock } = initHub();
     enqueueRead(mock, firmwareResponse(), []);
