@@ -129,6 +129,41 @@ function applyState(
   );
 }
 
+// --- live command channel -------------------------------------------------
+// The daemon polls a small JSON command file (written by `vbctl.ts`) every
+// tick, so fan speed / curve / color can be changed WITHOUT restarting or
+// fighting a separate one-shot CLI. Whitelisted, validated fields only.
+const VB_CMD_FILE = process.env.VOLTBINDER_CMD_FILE ?? "C:\\Users\\Snacky\\voltbinder\\voltbinder-state.json";
+
+interface RuntimeOverride {
+  speed?: number; // fan duty percent override
+  color?: [number, number, number]; // rgb override
+  curve?: string; // thermal curve name override
+}
+
+function readRuntimeOverride(): RuntimeOverride {
+  try {
+    const { existsSync, readFileSync } = require("node:fs");
+    if (!existsSync(VB_CMD_FILE)) return {};
+    const raw = readFileSync(VB_CMD_FILE, "utf8").trim();
+    if (!raw) return {};
+    const obj = JSON.parse(raw);
+    const out: RuntimeOverride = {};
+    if (typeof obj.speed === "number" && obj.speed >= 30 && obj.speed <= 100) out.speed = obj.speed;
+    if (typeof obj.curve === "string" && obj.curve.trim()) out.curve = obj.curve.trim();
+    if (Array.isArray(obj.color) && obj.color.length === 3 && obj.color.every((v: unknown) => typeof v === "number")) {
+      out.color = [clampi(obj.color[0]), clampi(obj.color[1]), clampi(obj.color[2])];
+    }
+    return out;
+  } catch {
+    return {};
+  }
+}
+
+function clampi(v: number): number {
+  return Math.max(0, Math.min(255, Math.round(v)));
+}
+
 async function main(): Promise<void> {
   const args = parseArgs();
   if (args.intervalMs > 10000 || args.intervalMs < 1000) {
@@ -193,7 +228,23 @@ async function main(): Promise<void> {
 
   const tick = (): void => {
     try {
-      applyState(hub, state, currentLabel);
+      // Apply any live command-file override, then re-assert.
+      const ov = readRuntimeOverride();
+      const applied = { ...state };
+      if (ov.speed !== undefined) {
+        applied.speed = ov.speed;
+        applied.curve = undefined; // explicit speed beats the curve
+      }
+      if (ov.curve) {
+        const c = getCurve(ov.curve);
+        if (c) {
+          applied.curve = c;
+          applied.speed = applied.speed; // curve sets duty from temp
+        }
+      }
+      if (ov.color) applied.color = ov.color;
+      const label = ov.speed !== undefined || ov.color || ov.curve ? currentLabel + " (live cmd)" : currentLabel;
+      applyState(hub, applied, label);
     } catch (err) {
       console.error("[" + new Date().toISOString() + "] keep-alive failed:", err);
     }
@@ -216,7 +267,7 @@ async function main(): Promise<void> {
       // eslint-disable-next-line @typescript-eslint/no-require-imports
       const Tray = require("trayicon");
       const createTray = (Tray?.create?.bind(Tray)) ?? Tray?.create;
-      createTray({ title: "voltbinder", useTempDir: true }, (tray: any) => {
+      createTray({ title: "voltbinder", useTempDir: false }, (tray: any) => {
         const profiles = listProfiles();
         // Sub-menu of profile switches.
         const profMenu = tray.item("Profiles");

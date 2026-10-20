@@ -41,17 +41,18 @@ const balanced: FanCurve = {
   ],
 };
 
-// Aggressive for gaming/VR: flat-ish quiet under 36°C, hard ramp to wide-open.
+// Aggressive for gaming/VR: healthy base, ramps hard once coolant warms, and
+// opens fully by 40°C so sustained GPU/CPU load never cooks the loop.
 const gaming: FanCurve = {
   name: "gaming",
-  label: "Gaming / VR (aggressive ramp)",
+  label: "Gaming / VR (aggressive)",
   points: [
-    { tempC: 20, duty: 40 },
-    { tempC: 32, duty: 45 },
-    { tempC: 36, duty: 60 },
-    { tempC: 38, duty: 75 },
-    { tempC: 40, duty: 90 },
-    { tempC: 43, duty: 100 },
+    { tempC: 20, duty: 55 },
+    { tempC: 30, duty: 60 },
+    { tempC: 33, duty: 68 },
+    { tempC: 35, duty: 78 },
+    { tempC: 37, duty: 88 },
+    { tempC: 40, duty: 100 },
   ],
 };
 
@@ -59,10 +60,10 @@ const extreme: FanCurve = {
   name: "extreme",
   label: "Extreme (max cooling)",
   points: [
-    { tempC: 20, duty: 60 },
-    { tempC: 30, duty: 75 },
-    { tempC: 38, duty: 90 },
-    { tempC: 42, duty: 100 },
+    { tempC: 20, duty: 75 },
+    { tempC: 30, duty: 85 },
+    { tempC: 36, duty: 95 },
+    { tempC: 40, duty: 100 },
   ],
 };
 
