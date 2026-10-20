@@ -22,3 +22,6 @@ bun-debug.log*
 !.vscode/extensions.json
 Thumbs.db*.bak
 test/debug.ts
+
+# runtime state (persisted command overrides) - not versioned
+voltbinder-state.json
