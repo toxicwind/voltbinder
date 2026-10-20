@@ -9,7 +9,7 @@ Option Explicit
 Dim shell, bunPath, wdPath, args, cmd
 
 bunPath = "C:\Users\Snacky\AppData\Local\Microsoft\WinGet\Links\bun.exe"
-wdPath = "C:\Users\Snacky\AppData\Local\Temp\kilo\voltbinder\src"
+wdPath = "C:\Users\Snacky\voltbinder\src"
 
 ' Intended default: the interstellar animated effect at 60% fan duty.
 args = " run daemon.ts --interval 6 --effect interstellar --speed 60"

@@ -156,6 +156,27 @@ The daemon also runs a system-tray icon (on Windows) with one-click profile
 switching and a Quit action, so you can change lighting without touching a
 terminal.
 
+## Verify after reboot
+
+The repo ships two desktop shortcuts (Windows):
+
+- **`voltbinder.lnk`** — launches the hidden keep-alive daemon (system-tray
+  icon; no console window).
+- **`voltbinder-check.lnk`** — runs `scripts/verify.ts --fix` in a console: it
+  reports whether the daemon process and hub are up, shows the active effect,
+  and re-launches the daemon hidden if it isn't running.
+
+```bash
+# manual check (no relaunch)
+bun run scripts/verify.ts
+# check and relaunch if needed
+bun run scripts/verify.ts --fix
+```
+
+On boot, the scheduled task `VoltbinderFanLights` already starts the daemon at
+logon, so verification usually just confirms lights are on. Double-clicking
+`voltbinder-check.lnk` after a reboot is a quick way to be sure.
+
 ## Color specs
 
 | Format | Example |
