@@ -497,13 +497,15 @@ function clampPercent(percent: number): number {
   return Math.round(percent);
 }
 
-/** Lazy node-hid factory; kept separate so the driver stays mockable. */
-export function openHubDevice(): HidDevice {
+/** Lazy node-hid factory; kept separate so the driver stays mockable.
+   *  Defaults to the iCUE LINK hub, but accepts any Corsair PID (e.g. the
+   *  Commander Core pump, 0x0c32). */
+export function openHubDevice(productId = HUB_PRODUCT_ID): HidDevice {
   // dynamic import keeps the native binding out of pure-protocol unit tests
   // istanbul ignore next
   // eslint-disable-next-line @typescript-eslint/no-require-imports
   const HID = require("node-hid");
-  const dev = new HID.HID(VIDEO_ID, HUB_PRODUCT_ID);
+  const dev = new HID.HID(VIDEO_ID, productId);
   return {
     isOpen: () => dev.connected !== undefined && !!dev.connected,
     open: () => dev.setNonBlocking(0),

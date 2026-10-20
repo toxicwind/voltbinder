@@ -13,7 +13,7 @@
 // To start fully backgrounded (no console window) on Windows, launch it via
 // Task Scheduler with -WindowStyle Hidden (see the README).
 
-import { LinkSystemHub, openHubDevice, parseColorSpec, getProfile, listProfiles, getEffect, renderEffect, getCurve, evaluateCurve } from "./index";
+import { LinkSystemHub, openHubDevice, parseColorSpec, getProfile, listProfiles, getEffect, renderEffect, getCurve, evaluateCurve, setPumpPercent } from "./index";
 import type { ColorProfile, FanCurve } from "./index";
 
 interface Args {
@@ -197,6 +197,12 @@ async function main(): Promise<void> {
     // Set fan duty once; writing speed on every animation frame adds HID
     // round-trips that cause visible strobing.
     hub.setSpeed(fanDuty);
+    // Also keep the water pump flowing at maximal rate for the animation.
+    try {
+      setPumpPercent(100);
+    } catch {
+      /* pump best-effort */
+    }
     let t0 = performance.now();
     let busy = false;
     const stream = (): void => {
@@ -246,6 +252,12 @@ async function main(): Promise<void> {
       if (ov.color) applied.color = ov.color;
       const label = ov.speed !== undefined || ov.color || ov.curve ? currentLabel + " (live cmd)" : currentLabel;
       applyState(hub, applied, label);
+      // Keep the water pump flowing as hard as the fans (affects ALL cooling).
+      try {
+        setPumpPercent(applied.speed >= 100 ? 100 : (applied.curve ? 90 : applied.speed));
+      } catch (err) {
+        /* pump is best-effort on fw2.x */
+      }
     } catch (err) {
       console.error("[" + new Date().toISOString() + "] keep-alive failed:", err);
     }

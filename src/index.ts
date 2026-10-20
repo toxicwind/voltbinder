@@ -10,3 +10,5 @@ export { EFFECTS, getEffect, effectNames, renderEffect } from "./effects";
 export type { EffectDef, LedLayout } from "./effects";
 export { CURVES, getCurve, curveNames, evaluateCurve, DEFAULT_CURVE } from "./curves";
 export type { FanCurve, FanCurvePoint } from "./curves";
+export { readPumpRpm, setPumpPercent, COMMANDER_CORE_PID } from "./pump";
+export type { PumpState } from "./pump";
