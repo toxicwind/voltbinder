@@ -1,0 +1,15 @@
+[install]
+# Use the global cache; keeps node-hid (a native module) from recompiling.
+# node-hid ships prebuilt binaries for common platforms, so bun can load
+# them without a toolchain on Windows x64.
+cache = true
+
+[test]
+# Generate coverage on every run. The hard >=90% gate is enforced in CI by
+# parsing the LCOV report (see .github/workflows/ci.yml); bun 1.4.3's own
+# `coverageThreshold` option is unreliable across versions, so we gate
+# deterministically ourselves.
+coverage = true
+
+[debug]
+frontend = false
