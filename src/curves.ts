@@ -17,15 +17,17 @@ export interface FanCurve {
   points: FanCurvePoint[]; // sorted by tempC ascending, >=2 points
 }
 
+// HARDCORE tuning (2026-10-29): noticeably more aggressive cooling — higher
+// base duty, ramps engage 3-5C earlier, 100% by 38-40C, min floor raised.
 const quiescent: FanCurve = {
   name: "quiet",
   label: "Quiet (idle/DAW)",
   points: [
-    { tempC: 20, duty: 30 },
-    { tempC: 30, duty: 38 },
-    { tempC: 35, duty: 45 },
-    { tempC: 40, duty: 60 },
-    { tempC: 43, duty: 85 },
+    { tempC: 20, duty: 45 },
+    { tempC: 28, duty: 55 },
+    { tempC: 32, duty: 65 },
+    { tempC: 37, duty: 80 },
+    { tempC: 41, duty: 100 },
   ],
 };
 
@@ -33,26 +35,26 @@ const balanced: FanCurve = {
   name: "balanced",
   label: "Balanced (all-round)",
   points: [
-    { tempC: 20, duty: 40 },
-    { tempC: 30, duty: 50 },
-    { tempC: 36, duty: 60 },
-    { tempC: 40, duty: 80 },
-    { tempC: 43, duty: 100 },
+    { tempC: 20, duty: 55 },
+    { tempC: 28, duty: 65 },
+    { tempC: 33, duty: 78 },
+    { tempC: 37, duty: 92 },
+    { tempC: 40, duty: 100 },
   ],
 };
 
 // Aggressive for gaming/VR: healthy base, ramps hard once coolant warms, and
-// opens fully by 40°C so sustained GPU/CPU load never cooks the loop.
+// opens fully by 38°C so sustained GPU/CPU load never cooks the loop.
 const gaming: FanCurve = {
   name: "gaming",
   label: "Gaming / VR (aggressive)",
   points: [
-    { tempC: 20, duty: 55 },
-    { tempC: 30, duty: 60 },
-    { tempC: 33, duty: 68 },
-    { tempC: 35, duty: 78 },
-    { tempC: 37, duty: 88 },
-    { tempC: 40, duty: 100 },
+    { tempC: 20, duty: 65 },
+    { tempC: 28, duty: 72 },
+    { tempC: 31, duty: 80 },
+    { tempC: 34, duty: 90 },
+    { tempC: 36, duty: 95 },
+    { tempC: 38, duty: 100 },
   ],
 };
 
@@ -60,10 +62,9 @@ const extreme: FanCurve = {
   name: "extreme",
   label: "Extreme (max cooling)",
   points: [
-    { tempC: 20, duty: 75 },
-    { tempC: 30, duty: 85 },
-    { tempC: 36, duty: 95 },
-    { tempC: 40, duty: 100 },
+    { tempC: 20, duty: 85 },
+    { tempC: 28, duty: 92 },
+    { tempC: 34, duty: 100 },
   ],
 };
 

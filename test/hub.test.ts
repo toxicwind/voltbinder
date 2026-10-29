@@ -116,8 +116,8 @@ describe("pure helpers", () => {
     expect(VIDEO_ID).toBe(0x1b1c);
     expect(HUB_PRODUCT_ID).toBe(0x0c3f);
     expect(DEFAULT_COLOR).toEqual([255, 255, 255]);
-    expect(DEFAULT_FAN_PERCENT).toBe(60);
-    expect(DEFAULT_PUMP_PERCENT).toBe(70);
+    expect(DEFAULT_FAN_PERCENT).toBe(70);
+    expect(DEFAULT_PUMP_PERCENT).toBe(80);
   });
 });
 

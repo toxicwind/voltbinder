@@ -36,9 +36,10 @@ describe("fan curves", () => {
 
   test("evaluateCurve interpolates linearly between points", () => {
     const g = getCurve("gaming")!;
-    // gaming: 35C->78%, 37C->88%. At 36C the duty lies between; at 37C it is 88%.
-    expect(evaluateCurve(g, 37)).toBe(88);
-    expect(evaluateCurve(g, 35)).toBe(78);
+    // hardcore gaming: 36C->95%, 38C->100%. At 37C midpoint = 97.5 -> 98.
+    // 34C->90%, 36C->95%. At 35C midpoint = 92.5 -> 93.
+    expect(evaluateCurve(g, 37)).toBe(98);
+    expect(evaluateCurve(g, 35)).toBe(93);
   });
 
   test("gaming curve ramps harder as temp rises", () => {

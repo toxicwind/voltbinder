@@ -62,8 +62,8 @@ export const ENDPOINT_TYPE_COLOR = 1;
 export const SPEED_TYPE_PERCENT = 0;
 export const SPEED_TYPE_RPM = 1;
 
-export const DEFAULT_FAN_PERCENT = 60;
-export const DEFAULT_PUMP_PERCENT = 70;
+export const DEFAULT_FAN_PERCENT = 70;
+export const DEFAULT_PUMP_PERCENT = 80;
 export const DEFAULT_COLOR: [number, number, number] = [255, 255, 255];
 
 export interface LinkDevice {
@@ -513,7 +513,7 @@ export class LinkSystemHub {
 
 function clampPercent(percent: number): number {
   if (percent > 100) return 100;
-  if (percent < 40) return 40;
+  if (percent < 50) return 50; // hardcore floor: never below half duty
   return Math.round(percent);
 }
 
