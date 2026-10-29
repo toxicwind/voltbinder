@@ -13,7 +13,7 @@
 // To start fully backgrounded (no console window) on Windows, launch it via
 // Task Scheduler with -WindowStyle Hidden (see the README).
 
-import { LinkSystemHub, openHubDevice, parseColorSpec, getProfile, listProfiles, getEffect, renderEffect, getCurve, evaluateCurve, setPumpPercent } from "./index";
+import { LinkSystemHub, openHubDevice, parseColorSpec, getProfile, listProfiles, getEffect, renderEffect, getCurve, evaluateCurve, setPumpPercent, GpuModel, pollGpu } from "./index";
 import type { ColorProfile, FanCurve } from "./index";
 
 interface Args {
@@ -26,6 +26,7 @@ interface Args {
   tray: boolean;
   icon: string | null;
   effect: string | null;
+  gpu: boolean;
 }
 
 function parseArgs(): Args {
@@ -39,6 +40,7 @@ function parseArgs(): Args {
   let tray = true;
   let icon: string | null = null;
   let effect: string | null = null;
+  let gpu = false;
   for (let i = 0; i < argv.length; i++) {
     switch (argv[i]) {
       case "--interval":
@@ -59,6 +61,9 @@ function parseArgs(): Args {
       case "--curve":
         curve = argv[++i];
         break;
+      case "--gpu":
+        gpu = true;
+        break;
       case "--effect":
         effect = argv[++i];
         break;
@@ -70,7 +75,7 @@ function parseArgs(): Args {
         break;
     }
   }
-  return { intervalMs, color, speed, profile, curve, tray, icon, effect, animSpeed };
+  return { intervalMs, color, speed, profile, curve, tray, icon, effect, animSpeed, gpu };
 }
 
 function resolveProfile(args: Args): {
@@ -110,6 +115,7 @@ function applyState(
   hub: LinkSystemHub,
   state: { palette?: ReadonlyArray<[number, number, number]>; color: [number, number, number]; speed: number; curve?: FanCurve },
   label: string,
+  precomputedTemp?: number,
 ): void {
   hub.enterSoftwareMode();
   if (state.palette) {
@@ -120,7 +126,7 @@ function applyState(
   let duty = state.speed;
   let curveInfo = "";
   if (state.curve) {
-    const temp = hub.readTemperature();
+    const temp = precomputedTemp ?? hub.readTemperature();
     duty = evaluateCurve(state.curve, temp);
     curveInfo = " (curve '" + state.curve.name + "' -> " + duty + "% @ " + temp.toFixed(1) + "C)";
   }
@@ -134,7 +140,7 @@ function applyState(
 // The daemon polls a small JSON command file (written by `vbctl.ts`) every
 // tick, so fan speed / curve / color can be changed WITHOUT restarting or
 // fighting a separate one-shot CLI. Whitelisted, validated fields only.
-const VB_CMD_FILE = process.env.VOLTBINDER_CMD_FILE ?? "C:\\Users\\Snacky\\voltbinder\\voltbinder-state.json";
+const VB_CMD_FILE = process.env.VOLTBINDER_CMD_FILE ?? "C:\\workspace\\voltbinder\\voltbinder-state.json";
 
 interface RuntimeOverride {
   speed?: number; // fan duty percent override
@@ -233,8 +239,16 @@ async function main(): Promise<void> {
     ? "profile '" + (getProfile(args.profile)?.name ?? args.profile) + "'"
     : "rgb(" + state.color.join(",") + ")";
 
-  const tick = (): void => {
+  // GPU cascade model: only meaningful when a thermal curve drives duty.
+  const gpuModel = new GpuModel();
+
+  const tick = async (): Promise<void> => {
     try {
+      // Sample the GPU before applying state so the curve sees the cascade.
+      if (args.gpu) {
+        const s = await pollGpu();
+        if (s) gpuModel.update(s);
+      }
       // Apply any live command-file override, then re-assert.
       const ov = readRuntimeOverride();
       const applied = { ...state };
@@ -251,7 +265,11 @@ async function main(): Promise<void> {
       }
       if (ov.color) applied.color = ov.color;
       const label = ov.speed !== undefined || ov.color || ov.curve ? currentLabel + " (live cmd)" : currentLabel;
-      applyState(hub, applied, label);
+      const gpuTemp = args.gpu && gpuModel.hasData && applied.curve ? gpuModel.effectiveTempC(hub.readTemperature()) : undefined;
+      applyState(hub, applied, label, gpuTemp);
+      if (gpuTemp !== undefined) {
+        console.log("[" + new Date().toISOString() + "] gpu cascade: die=" + gpuModel.dieTempC.toFixed(1) + "C util=" + gpuModel.utilization.toFixed(0) + "% boost=" + gpuModel.loadBoostC() + "C");
+      }
       // Keep the water pump flowing as hard as the fans (affects ALL cooling).
       try {
         setPumpPercent(applied.speed >= 100 ? 100 : (applied.curve ? 90 : applied.speed));
@@ -263,8 +281,8 @@ async function main(): Promise<void> {
     }
   };
 
-  tick();
-  const timer = setInterval(tick, args.intervalMs);
+  tick().catch((err) => console.error("tick failed:", err));
+  const timer = setInterval(() => tick().catch((err) => console.error("tick failed:", err)), args.intervalMs);
   console.log("daemon running; interval=" + args.intervalMs + "ms (ctrl-c to stop)");
 
   const stop = (restoreHardware: boolean): void => {

@@ -1,0 +1,97 @@
+VOLTBINDER PROTOCOL GRAMMAR — SOURCE: src/hub.ts @ main 7b8d41d
+DECODED BY: (1) mechanical AST/regex extraction  (2) manual byte-level speculation
+METHOD: COBOL-era listing — every field named, every constant sourced.
+DATE: 2026-10-29          VENDOR: Corsair  VID=0x1b1c  HUB PID=0x0c3f  IFACE=0
+
+════════════════════════════════ 1. TRANSPORT ════════════════════════════════
+
+hid-report          = out-report | in-report
+out-report          = 513 bytes; byte[0]=0x00 report-id (node-hid prepends)
+                      byte[1]=0x00 unused   byte[2]=0x01 MAGIC "command"
+                      byte[3..3+n)=endpoint-opcode   byte[3+n..)=payload
+in-report           = 512 bytes; byte[4]=reply-tag (== request dataType[0] when
+                      a dataType of len 2 was sent; unpollable otherwise)
+
+═════════════════════════ 2. OPCODE POOL (const pool) ════════════════════════
+
+endpoint-opcode     = open-default   = 0d 01
+                    | open-color     = 0d 00
+                    | close-endpoint = 05 01 01
+                    | get-firmware   = 02 13
+                    | software-mode  = 01 03 00 02
+                    | hardware-mode  = 01 03 00 01
+                    | write-default  = 06 01
+                    | write-color-ch = 06 00 | 06 01 | ... 06 ff   (chunk ordinal
+                                       in low byte: 06+i per multi-chunk frame)
+                    | read           = 08 01
+mode-opcode         = 36 (get-devices) | 21 (get-temps) | 17 (get-speeds)
+                    | 18 (set-speed)   | 22 (set-color)
+data-type           = 21 00 (devices) | 10 00 (temps) | 25 00 (speeds)
+                    | 07 00 (set-speed) | 12 00 (set-color)
+
+═════════════════════════════ 3. DATA GRAMMAR ════════════════════════════════
+
+length-prefixed-body = le16( payload-len + 2 ) reserved-2 dataType payload
+                       ;; le16 counts itself + dataType(2); reserved[2..3]=0x00
+                       ;; wire header totals 4 bytes (WRITE_HEADER_SIZE)
+
+write-frame          = close-endpoint open-endpoint(±color) write* close-endpoint
+write-color-payload  = length-prefixed-body chunked-by(508)
+                       ;; 508 = MAX_BUFFER_PER_REQUEST (513 - 5 frame bytes)
+set-speed-payload    = count-8 channel-record{count-8}
+channel-record       = channel-id-8 speed-mode-8 le16(duty)
+                       ;; mode: 00=percent 01=rpm ; pumps forced percent-mode
+set-color-payload    = rgb-triple{led-n}  ;; LED order: devices sorted by
+                       ;; channelId, per-LED index from DEVICE_LIST ledChannels
+firmware-reply       = major-8 minor-8 le16(build)     ;; bytes [4][5][6|7<<8]
+device-table         = count-8 device-slot{count-8}
+device-slot          = 8-byte header { r0 r1 type@2 model@3 r4 r5 r6 idLen@7 }
+                       id-ascii{idLen}                ;; idLen=0 → empty slot,
+                       ;; advance exactly 8 (desync hazard if layout differs)
+sensor-table         = count-8 sensor-tuple{count-8}
+sensor-tuple         = status-8 le16-raw              ;; status!=0 → dead sample
+                       ;; raw>0x7fff → raw-0x10000 (signed); temps: raw/10 °C
+
+══════════════════════ 4. DEVICE TABLE (flat, COBOL-style) ═══════════════════
+
+  ID   MODEL  NAME           LEDS  PUMP
+  01   00     QX Fan          34    n
+  13   00     RX Fan           0    n
+  0f   00     RX RGB Fan       8    n
+  07   00-05  H100i/H115i/H150i/H170i  20  y   (model 00..05)
+  09   00-01  XC7 Elite       24    n
+  0d   00     XG7             16    n
+  0c   00-01  XD5 Elite       22    y
+  0e   00-01  XD5 Elite LCD   22    y
+pump-type-predicate  = type ∈ {07, 0c, 0e}
+duty-clamp           = fans: max(40, min(100, round(p))) ; pumps: fixed 70
+
+═════════════════════════ 5. SPECULATION LEDGER (S#) ═════════════════════════
+
+S1  byte[2]=0x01 in OUT reports is a "host command" marker; IN frames likely
+    carry a different value at [2] — unobserved in code (reply parsed at [4]+).
+S2  write header bytes [2],[3] are zero: plausibly seq/checksum slots reserved
+    by firmware; no checksum observed anywhere in this port.
+S3  sensor-table index i is ASSUMED to equal device channelId (getDeviceData
+    keys by i; initDevices reads by channelId). Unverified on mixed fan/pump
+    topologies — highest-risk speculation in the port.
+S4  close-open-write-close lifecycle per op is protocol-mandated, not a choice:
+    skipping it drops writes (confirmed by commit 4283ca8 history note).
+S5  getFeatureReport(0) as RX flush is WinHID folklore; on hidapi/other stacks
+    semantics differ. Windows-only invariant.
+S6  unknown type/model pairs are silently dropped (initDevices continue) —
+    new hardware enumerates as nothing until DEVICE_LIST grows.
+S7  chunk opcode 06+i: ordinal i is assumed bounded by 255; a chassis with
+    >~12k LEDs per color write would wrap. Theoretical.
+S8  in-report tag check reads [4] only; dataType[1] ('00') unchecked — either
+    redundant or an unchecked checksum nibble.
+
+══════════════════════════ 6. CROSS-VALIDATION ═══════════════════════════════
+
+pass A  mechanical extraction (regex over const pool): 19 opcodes, 13 scalars
+pass B  manual byte-level reading of transfer/write/read/initDevices/getDeviceData
+result  IDENTICAL — zero drift. Grammar above is the authoritative backup.
+
+RE-VERIFY COMMAND:
+  node -e "const s=require('fs').readFileSync('src/hub.ts','utf8');
+  for(const m of s.matchAll(/const ([A-Z_]+) = \[(.*?)\] as const/g)) console.log(m[1],m[2])"

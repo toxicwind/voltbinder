@@ -1,0 +1,59 @@
+{
+ "when": "2026-10-29T04:01:39.213Z",
+ "renderer": "ANGLE (NVIDIA, NVIDIA GeForce RTX 5090 (0x00002B85) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+ "headless": true,
+ "overallPeakUtil": 96,
+ "overallPeakDie": 45,
+ "results": [
+  {
+   "id": "rastrigin",
+   "name": "gpubench Rastrigin (abgnydn/gpubench)",
+   "ok": true,
+   "peakUtil": 96,
+   "meanUtil": 32.4,
+   "peakDie": 39,
+   "peakDuty": 65,
+   "samples": 15
+  },
+  {
+   "id": "mandelbulb",
+   "name": "Kernel-V8 Mandelbulb Extreme (zzxqasdcc/Kernel-V8)",
+   "ok": true,
+   "peakUtil": 81,
+   "meanUtil": 61.06666666666667,
+   "peakDie": 45,
+   "peakDuty": 90,
+   "samples": 15
+  },
+  {
+   "id": "water",
+   "name": "Water WebGPU 1M balls (piellardj)",
+   "ok": true,
+   "peakUtil": 43,
+   "meanUtil": 35.07142857142857,
+   "peakDie": 38,
+   "peakDuty": 60,
+   "samples": 14
+  },
+  {
+   "id": "party",
+   "name": "Party particle physics (cazala/party)",
+   "ok": true,
+   "peakUtil": 38,
+   "meanUtil": 31.307692307692307,
+   "peakDie": 39,
+   "peakDuty": 76,
+   "samples": 13
+  },
+  {
+   "id": "animometer",
+   "name": "Animometer (webgpu-samples / MotionMark port)",
+   "ok": true,
+   "peakUtil": 27,
+   "meanUtil": 22.071428571428573,
+   "peakDie": 38,
+   "peakDuty": 62,
+   "samples": 14
+  }
+ ]
+}
